@@ -1,5 +1,22 @@
 import type { Post, Profile } from "./normalize";
 
+/**
+ * Absolute origin of the current request, with proxy headers honored.
+ *
+ * Page canonical/og/JSON-LD URLs must reflect the domain the visitor is
+ * reading on, which is only known at request time (the build-time `site`
+ * in astro.config.mjs is a fixed placeholder that the YunoHost package
+ * rewrites per install, while domain-agnostic builds have no domain to
+ * bake in at all).
+ */
+export function requestOrigin(request: Request, url: URL): string {
+  const forwardedProto = request.headers.get("x-forwarded-proto");
+  const proto = forwardedProto ? forwardedProto.split(",")[0].trim() : url.protocol.replace(/:$/, "");
+  const forwardedHost = request.headers.get("x-forwarded-host");
+  const host = forwardedHost ? forwardedHost.split(",")[0].trim() : request.headers.get("host");
+  return host ? `${proto}://${host}` : url.origin;
+}
+
 export function buildArticleJsonLd(
   post: Post,
   siteUrl: string,

@@ -1,7 +1,7 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { isSetupComplete, getProfile, getNpub, getPubkeyHex, getPosts } from "../lib/state";
-import { buildPersonJsonLd, jsonLdToString } from "../lib/seo";
+import { buildPersonJsonLd, jsonLdToString, requestOrigin } from "../lib/seo";
 
 if (!isSetupComplete()) {
   return Astro.redirect("/", 302);
@@ -12,7 +12,7 @@ const npub = getNpub() || "";
 const hex = getPubkeyHex() || "";
 const postCount = getPosts().length;
 const name = profile?.displayName || profile?.name || "";
-const siteUrl = Astro.site?.href?.replace(/\/$/, "") || "";
+const siteUrl = requestOrigin(Astro.request, Astro.url).replace(/\/$/, "");
 const personJsonLd = profile ? jsonLdToString(buildPersonJsonLd(profile, siteUrl)) : "";
 ---
 

@@ -17,6 +17,16 @@ import type { Post } from "../lib/normalize";
       const shownIds = posts.map((p: Post) => p.id);
       const authorName = profile?.displayName || profile?.name || "";
       const pageTitle = authorName ? `${authorName}'s Blog` : "Home";
+      // Astro does not evaluate {…} inside <script> content, so this JSON
+      // must be injected as raw HTML (set:html) rather than written as a
+      // template expression - otherwise the block stays literal text and the
+      // client's JSON.parse of it throws, killing Load More.
+      const dataJson = JSON.stringify({
+        pubkeyHex,
+        relays,
+        shownIds,
+        oldestTime: posts.length > 0 ? posts[posts.length - 1].publishedAt : null,
+      });
 
       return (
         <BaseLayout title={pageTitle} description={profile?.about || "A blog powered by Nostr"} ogImage={profile?.picture || undefined}>
@@ -68,9 +78,7 @@ import type { Post } from "../lib/normalize";
             )}
           </div>
 
-          <script id="nostr-blog-data" type="application/json">
-            {JSON.stringify({ pubkeyHex, relays, shownIds, oldestTime: posts.length > 0 ? posts[posts.length - 1].publishedAt : null })}
-          </script>
+          <script id="nostr-blog-data" type="application/json" set:html={dataJson}></script>
 
           <script>
             import { fetchOlderPosts, renderPostCard } from "../lib/client";

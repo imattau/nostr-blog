@@ -4,7 +4,7 @@ import { getPostBySlug, getPubkeyHex, getRelays, getCachedData, getProfile } fro
 import { Marked } from "marked";
 import type { Post } from "../../lib/normalize";
 import { stripHtml, renderNoteContent } from "../../lib/sanitize";
-import { buildArticleJsonLd, buildBreadcrumbJsonLd, jsonLdToString } from "../../lib/seo";
+import { buildArticleJsonLd, buildBreadcrumbJsonLd, jsonLdToString, requestOrigin } from "../../lib/seo";
 
 const { slug } = Astro.params;
 const post = slug ? getPostBySlug(slug) : undefined;
@@ -13,7 +13,7 @@ const relays = getRelays();
 const cachedPosts = getCachedData().posts;
 const profile = getProfile();
 const authorName = profile?.displayName || profile?.name || "";
-const siteUrl = Astro.site?.href?.replace(/\/$/, "") || "";
+const siteUrl = requestOrigin(Astro.request, Astro.url).replace(/\/$/, "");
 
 const OPEN_WRITE_RELAYS = [
   "wss://relay.damus.io",

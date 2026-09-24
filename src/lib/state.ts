@@ -11,6 +11,10 @@ const POST_CACHE_MAX = 5;
 
 interface Config {
   npub: string | null;
+  /** Optional operator-supplied bootstrap relays for kind-10002 discovery
+   * (fallback: BOOTSTRAP_RELAYS below, which the YunoHost package patches
+   * into the source before its on-host build). */
+  bootstrap_relays?: string[];
 }
 
 class LRUCache<T> {
@@ -56,8 +60,16 @@ class LRUCache<T> {
   }
 }
 
+// NOSTRBLOG_DATA_DIR lets a service manager point the app at a data
+// directory outside the working directory (NostrHost runs the prebuilt
+// server with the payload as cwd but keeps persistent state in /var/lib).
+// Unset, behavior is unchanged: ./data relative to the working directory.
+const dataDir = process.env.NOSTRBLOG_DATA_DIR
+  ? path.resolve(process.env.NOSTRBLOG_DATA_DIR)
+  : path.resolve(process.cwd(), "data");
+
 const configPaths = [
-  path.resolve(process.cwd(), "data/config.json"),
+  path.join(dataDir, "config.json"),
 ];
 
 const BOOTSTRAP_RELAYS = [
@@ -65,6 +77,13 @@ const BOOTSTRAP_RELAYS = [
   "wss://nos.lol",
   "wss://relay.nostr.band",
 ];
+
+function effectiveBootstrapRelays(cfg: Config): string[] {
+  const configured = Array.isArray(cfg.bootstrap_relays)
+    ? cfg.bootstrap_relays.filter((relay) => typeof relay === "string" && relay.length > 0)
+    : [];
+  return configured.length > 0 ? configured : [...BOOTSTRAP_RELAYS];
+}
 
 const FETCH_INTERVAL_MS = 15 * 60 * 1000;
 
@@ -94,6 +113,13 @@ function loadConfig(): Config {
       const raw = fs.readFileSync(p, "utf-8");
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === "object" && (parsed.npub === null || typeof parsed.npub === "string")) {
+        if (
+          parsed.bootstrap_relays !== undefined &&
+          (!Array.isArray(parsed.bootstrap_relays) ||
+            !parsed.bootstrap_relays.every((relay: unknown) => typeof relay === "string"))
+        ) {
+          delete parsed.bootstrap_relays;
+        }
         resolvedConfigPath = p;
         return parsed as Config;
       }
@@ -111,10 +137,11 @@ function saveConfigFile(cfg: Config): void {
 }
 
 async function discoverRelays(pubkeyHex: string): Promise<string[]> {
+  const bootstrap = effectiveBootstrapRelays(config);
   const pool = new SimplePool();
   try {
     const event = await pool.get(
-      BOOTSTRAP_RELAYS,
+      bootstrap,
       { kinds: [10002], authors: [pubkeyHex] },
       { maxWait: 5000 }
     );
@@ -131,8 +158,8 @@ async function discoverRelays(pubkeyHex: string): Promise<string[]> {
   } catch (err) {
     console.warn("[nostr-blog] Relay discovery failed:", err);
   }
-  pool.close(BOOTSTRAP_RELAYS);
-  return BOOTSTRAP_RELAYS;
+  pool.close(bootstrap);
+  return bootstrap;
 }
 
 async function fetchProfile(pubkeyHex: string, relays: string[]): Promise<Profile | null> {
@@ -296,6 +323,7 @@ export function saveNpub(npub: string): void {
 }
 
 config = loadConfig();
+currentRelays = effectiveBootstrapRelays(config);
 if (config.npub) {
   startBackgroundFetcher();
 }
