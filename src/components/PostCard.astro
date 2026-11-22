@@ -4,16 +4,17 @@ import type { Post, Profile } from "../lib/normalize";
 export interface Props {
   post: Post;
   author?: { npub: string; hex: string; profile: Profile } | null;
+  href?: string;
 }
 
-const { post, author } = Astro.props;
+const { post, author, href = `/post/${Astro.props.post.slug}` } = Astro.props;
 const authorProfile = author?.profile;
 const authorName = authorProfile?.displayName || authorProfile?.name || "";
 const authorPicture = authorProfile?.picture || "";
 ---
 
 <a
-  href={`/post/${post.slug}`}
+  href={href}
   class="group block rounded-xl border border-gray-200 dark:border-gray-800 overflow-hidden hover:shadow-lg hover:border-gray-300 dark:hover:border-gray-700 transition-all"
 >
   {post.image ? (

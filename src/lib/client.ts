@@ -1,4 +1,5 @@
-import { SimplePool } from "nostr-tools";
+import type { NostrFilter } from "@nostrify/nostrify";
+import { queryNostr } from "./nostr";
 import { normalizeEvent, type Post } from "./normalize";
 import { escapeHtml, stripHtml, sanitizeImageUrl } from "./sanitize";
 
@@ -73,9 +74,8 @@ export function renderFeaturedPost(post: Post): string {
 </a>`;
 }
 
-function fetchFromRelay(pubkeyHex: string, relays: string[], filter: any): Promise<any[]> {
-  const pool = new SimplePool();
-  return pool.querySync(relays, filter).finally(() => pool.close(relays));
+function fetchFromRelay(relays: string[], filter: NostrFilter) {
+  return queryNostr(relays, filter);
 }
 
 export async function fetchOlderPosts(
@@ -89,7 +89,7 @@ export async function fetchOlderPosts(
 
   for (const pubkeyHex of authorPubkeys) {
     try {
-      const events = await fetchFromRelay(pubkeyHex, relays, {
+      const events = await fetchFromRelay(relays, {
         kinds: [1, 30023],
         authors: [pubkeyHex],
         "#t": ["nostrblog"],
@@ -117,7 +117,7 @@ export async function fetchPostBySlug(
 ): Promise<Post | undefined> {
   for (const pubkeyHex of authorPubkeys) {
     try {
-      const events = await fetchFromRelay(pubkeyHex, relays, {
+      const events = await fetchFromRelay(relays, {
         kinds: [30023],
         authors: [pubkeyHex],
         "#t": ["nostrblog"],
@@ -129,7 +129,7 @@ export async function fetchPostBySlug(
         if (post) return post;
       }
 
-      const noteEvents = await fetchFromRelay(pubkeyHex, relays, {
+      const noteEvents = await fetchFromRelay(relays, {
         kinds: [1],
         authors: [pubkeyHex],
         "#t": ["nostrblog"],

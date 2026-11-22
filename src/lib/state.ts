@@ -1,13 +1,9 @@
-import { SimplePool, nip19 } from "nostr-tools";
-import { useWebSocketImplementation } from "nostr-tools/pool";
-import WebSocket from "ws";
 import fs from "node:fs";
 import path from "node:path";
 import { normalizeEvent, type Post, type Profile } from "./normalize";
 import { addPost, clearPosts, getPost, getAllPosts, addAuthor, getAuthorByPubkey, getAllAuthors, removeAuthor, setRelays, getRelays as getGraphRelays, searchPosts } from "./graph";
 import { getEmbedding, getPostText } from "./embed";
-
-useWebSocketImplementation(WebSocket);
+import { decodeNpub, queryNostr } from "./nostr";
 
 interface Config {
   authors: string[];
@@ -73,12 +69,11 @@ function saveConfigFile(cfg: Config): void {
 }
 
 async function discoverRelays(pubkeyHex: string): Promise<string[]> {
-  const pool = new SimplePool();
   try {
-    const event = await pool.get(
+    const [event] = await queryNostr(
       BOOTSTRAP_RELAYS,
       { kinds: [10002], authors: [pubkeyHex] },
-      { maxWait: 5000 }
+      5000,
     );
     if (event?.tags) {
       const relays = event.tags
@@ -93,17 +88,15 @@ async function discoverRelays(pubkeyHex: string): Promise<string[]> {
   } catch (err) {
     console.warn("[nostr-blog] Relay discovery failed:", err);
   }
-  pool.close(BOOTSTRAP_RELAYS);
   return BOOTSTRAP_RELAYS;
 }
 
 async function fetchProfile(pubkeyHex: string, relays: string[]): Promise<Profile | null> {
-  const pool = new SimplePool();
   try {
-    const event = await pool.get(
+    const [event] = await queryNostr(
       relays,
       { kinds: [0], authors: [pubkeyHex] },
-      { maxWait: 8000 }
+      8000,
     );
     if (event?.content) {
       let meta: Record<string, unknown>;
@@ -130,27 +123,21 @@ async function fetchProfile(pubkeyHex: string, relays: string[]): Promise<Profil
   } catch (err) {
     console.warn("[nostr-blog] Failed to fetch profile:", err);
   }
-  pool.close(relays);
   return null;
 }
 
 async function fetchPosts(pubkeyHex: string, relays: string[], limit?: number): Promise<Post[]> {
   console.log(`[nostr-blog] Fetching posts from ${relays.length} relays`);
 
-  const filter: any = {
+  const filter = {
     kinds: [1, 30023],
     authors: [pubkeyHex],
     "#t": ["nostrblog"],
+    ...(limit ? { limit } : {}),
   };
-  if (limit) filter.limit = limit;
 
-  const pool = new SimplePool();
   try {
-    const events = await pool.querySync(
-      relays,
-      filter,
-      { maxWait: 10000 }
-    );
+    const events = await queryNostr(relays, filter, 10_000);
     return events
       .map(normalizeEvent)
       .filter((p): p is Post => p !== null)
@@ -158,8 +145,6 @@ async function fetchPosts(pubkeyHex: string, relays: string[], limit?: number): 
   } catch (err) {
     console.error("Failed to fetch events:", err);
     return [];
-  } finally {
-    pool.close(relays);
   }
 }
 
@@ -203,8 +188,7 @@ async function refreshAll(): Promise<void> {
 
   for (const npub of config.authors) {
     try {
-      const decoded = nip19.decode(npub);
-      const hex = decoded.data as string;
+      const hex = decodeNpub(npub);
       authorEntries.push({ hex, npub });
     } catch {
       console.warn(`[nostr-blog] Invalid npub in config: ${npub.slice(0, 12)}`);
@@ -299,8 +283,7 @@ export function saveNpub(npub: string): void {
   if (config.authors.includes(npub)) return;
   config.authors.push(npub);
   try {
-    const decoded = nip19.decode(npub);
-    const hex = decoded.data as string;
+    const hex = decodeNpub(npub);
     if (!config.admins) config.admins = [];
     if (!config.admins.includes(hex)) config.admins.push(hex);
   } catch {
@@ -329,8 +312,7 @@ export function removeAuthorNpub(npub: string): void {
   config.authors = config.authors.filter(a => a !== npub);
   saveConfigFile(config);
   try {
-    const decoded = nip19.decode(npub);
-    const hex = decoded.data as string;
+    const hex = decodeNpub(npub);
     removeAuthor(hex);
   } catch {
 

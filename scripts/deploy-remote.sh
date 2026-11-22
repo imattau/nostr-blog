@@ -114,7 +114,7 @@ render_header() {
 		panel_line "npub     : ${NPUB:-<setup UI>}"
 	fi
 	panel_line "admin    : ${ADMIN_NPUB:-<first author>}"
-	panel_line "build    : $([[ "$SKIP_BUILD" == true ]] && printf 'skip local build' || printf 'npm ci + npm run build')"
+		panel_line "build    : $([[ "$SKIP_BUILD" == true ]] && printf 'skip local build' || printf 'npm ci + npm run build:server')"
 	panel_line "tty      : $([[ "$TTY_AVAILABLE" == true ]] && printf 'interactive' || printf 'non-interactive')"
 	hr
 	printf '\n'
@@ -319,7 +319,7 @@ build_app() {
 	step_begin "build local app"
 	(
 		cd "$REPO_ROOT"
-		npm run build
+		npm run build:server
 	)
 	step_done
 

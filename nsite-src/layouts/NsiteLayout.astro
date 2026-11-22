@@ -1,0 +1,67 @@
+---
+import "../../src/styles/global.css";
+import ThemeToggle from "../../src/components/ThemeToggle.astro";
+import { truncateText } from "../../src/lib/seo";
+
+interface Props {
+  title?: string;
+  description?: string;
+  ogImage?: string;
+  ogType?: string;
+  canonicalUrl?: string;
+  jsonLd?: string;
+}
+
+const { title, description, ogImage, ogType, canonicalUrl, jsonLd } = Astro.props;
+const pageTitle = title ? `${title} — Nostr Blog` : "Nostr Blog";
+const pageDescription = description || "A blog powered by Nostr";
+const siteUrl = Astro.site?.href?.replace(/\/$/, "") || "";
+---
+
+<!doctype html>
+<html lang="en" class="min-h-full">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={pageDescription} />
+    {canonicalUrl && siteUrl ? <link rel="canonical" href={`${siteUrl}${canonicalUrl}`} /> : null}
+    <meta property="og:title" content={truncateText(pageTitle, 60)} />
+    <meta property="og:description" content={truncateText(pageDescription, 160)} />
+    <meta property="og:type" content={ogType || "website"} />
+    {canonicalUrl && siteUrl ? <meta property="og:url" content={`${siteUrl}${canonicalUrl}`} /> : null}
+    {ogImage ? <meta property="og:image" content={ogImage} /> : null}
+    <meta property="og:site_name" content="Nostr Blog" />
+    {jsonLd ? <Fragment set:html={jsonLd} /> : null}
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; connect-src 'self' wss: ws: https:; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" />
+  </head>
+  <body class="min-h-screen bg-white dark:bg-gray-950 text-gray-900 dark:text-gray-100 font-sans antialiased">
+    <header class="border-b border-gray-200 dark:border-gray-800">
+      <div class="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
+        <a href="/" class="text-lg font-semibold tracking-tight hover:text-gray-600 dark:hover:text-gray-300 transition-colors">Nostr Blog</a>
+        <nav class="flex items-center gap-4">
+          <a href="/" class="text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 transition-colors">Posts</a>
+          <a href="/about.html" class="text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 transition-colors">About</a>
+          <ThemeToggle />
+        </nav>
+      </div>
+    </header>
+    <main><slot /></main>
+    <footer class="border-t border-gray-200 dark:border-gray-800 mt-20">
+      <div class="max-w-5xl mx-auto px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-400">
+        Published as an <a href="https://github.com/nostr-protocol/nips/blob/master/5A.md" class="underline hover:text-gray-700 dark:hover:text-gray-300">NIP-5A nsite</a>
+      </div>
+    </footer>
+    <script is:inline>
+      (function () {
+        try {
+          const theme = localStorage.getItem("theme");
+          if (theme === "dark" || (!theme && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
+            document.documentElement.classList.add("dark");
+          }
+        } catch {}
+      })();
+    </script>
+  </body>
+</html>

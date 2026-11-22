@@ -1,0 +1,13 @@
+{
+  "$schema": "https://nsyte.run/schemas/config.schema.json",
+  "id": "nostr-blog",
+  "relays": [
+    "wss://relay.damus.io",
+    "wss://nos.lol",
+    "wss://relay.nostr.band"
+  ],
+  "fallback": "/index.html",
+  "publishProfile": false,
+  "publishRelayList": false,
+  "publishServerList": false
+}

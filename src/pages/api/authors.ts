@@ -1,8 +1,8 @@
 import type { APIRoute } from "astro";
-import { nip19 } from "nostr-tools";
 import { isSetupComplete, addAuthorNpub, removeAuthorNpub, getAuthors } from "../../lib/state";
 import { getSessionPubkey } from "../../lib/auth";
 import { rateLimit } from "../../lib/rate-limit";
+import { decodeNpub } from "../../lib/nostr";
 
 const NPUB_MAX_LENGTH = 200;
 
@@ -69,7 +69,7 @@ export const POST: APIRoute = async ({ request }) => {
   }
 
   try {
-    nip19.decode(npub);
+    decodeNpub(npub);
   } catch {
     return new Response(JSON.stringify({ error: "Invalid npub format" }), {
       status: 400,

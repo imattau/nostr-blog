@@ -1,10 +1,10 @@
 # nostr-blog
 
-A server-side rendered blog powered by [Nostr](https://nostr.com). Configure once with an npub and it fetches and displays kind 1 (notes) and kind 30023 (long-form articles) tagged `#nostrblog` from Nostr relays.
+A static [NIP-5A nsite](https://github.com/nostr-protocol/nips/blob/master/5A.md) for Nostr blog posts. The default build uses the nsyte publishing account as the blog author; an optional Node SSR deployment remains available.
 
 ## Features
 
-- SSR blog with Astro + Node.js
+- Static NIP-5A site built with Astro and published through nsyte
 - Kind 30023 long-form articles rendered via Markdown
 - Kind 1 short notes with inline image/video embedding
 - Featured post with hero image
@@ -12,35 +12,50 @@ A server-side rendered blog powered by [Nostr](https://nostr.com). Configure onc
 - Light/dark mode
 - Nostr-native comments via Disgus
 - Author profile page
-- Background cache refreshes every 15 minutes
-- LRU cache (5 posts) for fast responses
+- Build-time post snapshot from Nostr relays
 
 ## Getting Started
 
-### Setup
+### Nsite development
 
 ```bash
 npm ci
-npm run dev
+NSITE_NPUB=npub1... npm run dev
 ```
 
-Open `http://localhost:4321` and enter the author's npub in the setup form (one-time).
+Open `http://localhost:4321`. The build uses the nsite signer account as the blog author; there is no setup form.
 
-### Production
+### Node SSR development (optional)
 
 ```bash
-npm run build
-node server.mjs
+npm run dev:server
 ```
 
-Configure via environment variables:
+This keeps the original runtime setup form and server API.
+
+### Production nsite
+
+```bash
+NSITE_NPUB=npub1... npm run build
+```
+
+This creates the static site in `dist-nsite/`.
+
+### Node SSR production (optional)
+
+```bash
+npm run build:server
+npm start
+```
+
+Configure the Node server via environment variables:
 
 | Variable | Default | Description |
 |---|---|---|
 | `PORT` | `4321` | HTTP server port |
 | `HOST` | `127.0.0.1` | Bind address |
 
-### Deploy to Remote
+### Deploy the Node SSR app (optional)
 
 ```bash
 scripts/deploy-remote.sh --host user@server --domain blog.example.com
@@ -48,13 +63,30 @@ scripts/deploy-remote.sh --host user@server --domain blog.example.com
 
 See `scripts/deploy-remote.sh --help` for options (Caddy/nginx reverse proxy, systemd service, etc.).
 
+### Publish as an Nsite
+
+The nsite output has no setup page or server API. It uses the public key of the nsyte publishing account as the blog author, fetches that account's `#nostrblog` posts while building, and emits static home, author, and post pages.
+
+1. Install and configure [nsyte](https://nsyte.run/docs/installation/) with the NIP-46 or local signer account that owns the site.
+2. Set `NSITE_NPUB` to that account's public npub. Never put a private key or bunker secret in this variable.
+3. Optionally set `NSITE_SITE_URL` to the public gateway URL for canonical tags and sitemap generation, then publish:
+
+```bash
+NSITE_NPUB=npub1... NSITE_SITE_URL=https://your-nsite-gateway.example npm run deploy:nsite
+```
+
+The project config in `.nsite/config.json` selects the named NIP-5A site `nostr-blog`, leaves account-wide profile and relay metadata untouched, and sets `/index.html` as the client-route fallback. Signer credentials stay in nsyte's secure credential store. Rebuild and redeploy after publishing new blog posts so the static pages and manifest include them.
+
+The build stops if it cannot fetch either the signer's profile or tagged posts, to avoid publishing an empty snapshot after a relay outage. Set `NSITE_ALLOW_EMPTY=true` only when an empty site is intentional.
+
 ## How It Works
 
-1. On setup, the configured npub is saved to `data/config.json`.
-2. The server discovers the author's preferred relays from their kind 10002 event.
-3. It fetches kind 1 and kind 30023 events with tag `#nostrblog`.
-4. Posts are cached in an LRU cache and refreshed every 15 minutes.
-5. The blog renders server-side with a client-side fallback for cache misses.
+1. `NSITE_NPUB` is decoded to the public key that owns the nsite and authored blog.
+2. The build discovers that author's relay list and fetches profile metadata and `#nostrblog` posts.
+3. Astro generates static home, author, and post HTML into `dist-nsite/`.
+4. `nsyte deploy` uploads the files to Blossom servers and publishes a named NIP-5A manifest.
+
+For the optional Node SSR mode, use `npm run dev:server` or `npm run build:server`; that mode continues using the runtime setup form and server cache.
 
 ## Security
 
@@ -68,7 +100,8 @@ See `scripts/deploy-remote.sh --help` for options (Caddy/nginx reverse proxy, sy
 
 ## Tech Stack
 
-- [Astro](https://astro.build) 5 (SSR, Node.js adapter)
+- [Astro](https://astro.build) 5 (static nsite output; optional Node adapter)
 - [nostr-tools](https://github.com/nbd-wtf/nostr-tools) 2
+- [Nostrify](https://nostrify.dev) 0.55 (relay and event handling)
 - [marked](https://marked.js.org) 15
 - [Tailwind CSS](https://tailwindcss.com) 3

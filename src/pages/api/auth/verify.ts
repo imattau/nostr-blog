@@ -1,5 +1,6 @@
 import type { APIRoute } from "astro";
-import { verifyEvent, getEventHash, serializeEvent } from "nostr-tools";
+import { verifyEvent, getEventHash } from "nostr-tools";
+import { NSchema } from "@nostrify/nostrify";
 import { consumeChallenge, createSession } from "../../../lib/auth";
 import { getAdminPubkeys } from "../../../lib/state";
 
@@ -14,13 +15,15 @@ export const POST: APIRoute = async ({ request }) => {
     });
   }
 
-  const event = body.event as any;
-  if (!event || event.kind !== 22242 || !event.content || !event.pubkey || !event.sig) {
+  const parsed = NSchema.event().safeParse(body.event);
+  if (!parsed.success || parsed.data.kind !== 22242 || !parsed.data.content) {
     return new Response(JSON.stringify({ error: "Invalid auth event" }), {
       status: 400,
       headers: { "Content-Type": "application/json" },
     });
   }
+
+  const event = parsed.data;
 
   if (!consumeChallenge(event.content)) {
     return new Response(JSON.stringify({ error: "Invalid or expired challenge" }), {
