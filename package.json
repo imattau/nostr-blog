@@ -5,11 +5,11 @@
   "private": true,
   "scripts": {
     "dev": "npm run dev:nsite",
-    "dev:nsite": "node --experimental-strip-types scripts/build-nsite-data.mjs && astro dev --config astro.nsite.config.mjs",
+    "dev:nsite": "astro dev --config astro.nsite.config.mjs",
     "dev:server": "astro dev",
     "build": "npm run build:nsite",
     "build:server": "astro build",
-    "build:nsite": "node --experimental-strip-types scripts/build-nsite-data.mjs && astro build --config astro.nsite.config.mjs && node scripts/finish-nsite-build.mjs",
+    "build:nsite": "astro build --config astro.nsite.config.mjs && node scripts/finish-nsite-build.mjs",
     "deploy:nsite": "npm run build:nsite && nsyte deploy ./dist-nsite --fallback=/index.html",
     "start": "node dist/server/entry.mjs",
     "astro": "astro",

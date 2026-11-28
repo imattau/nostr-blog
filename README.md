@@ -12,7 +12,7 @@ A static [NIP-5A nsite](https://github.com/nostr-protocol/nips/blob/master/5A.md
 - Light/dark mode
 - Nostr-native comments via Disgus
 - Author profile page
-- Build-time post snapshot from Nostr relays
+- Client-side profile and post loading from Nostr relays
 
 ## Getting Started
 
@@ -20,10 +20,10 @@ A static [NIP-5A nsite](https://github.com/nostr-protocol/nips/blob/master/5A.md
 
 ```bash
 npm ci
-NSITE_NPUB=npub1... npm run dev
+npm run dev
 ```
 
-Open `http://localhost:4321`. The build uses the nsite signer account as the blog author; there is no setup form.
+The local server serves the static nsite app shell. Author data loads when the site is opened at its published NIP-5A hostname, whose address encodes the author's public key.
 
 ### Node SSR development (optional)
 
@@ -36,7 +36,7 @@ This keeps the original runtime setup form and server API.
 ### Production nsite
 
 ```bash
-NSITE_NPUB=npub1... npm run build
+npm run build
 ```
 
 This creates the static site in `dist-nsite/`.
@@ -65,26 +65,22 @@ See `scripts/deploy-remote.sh --help` for options (Caddy/nginx reverse proxy, sy
 
 ### Publish as an Nsite
 
-The nsite output has no setup page or server API. It uses the public key of the nsyte publishing account as the blog author, fetches that account's `#nostrblog` posts while building, and emits static home, author, and post pages.
+The nsite output has no setup page or server API. The build creates a static app shell and does not need account details or relay access. When opened at its published NIP-5A hostname, the app derives the author from the public key encoded in that hostname and fetches the account's profile and `#nostrblog` posts from Nostr relays. The site id in the hostname must match `.nsite/config.json`.
 
 1. Install and configure [nsyte](https://nsyte.run/docs/installation/) with the NIP-46 or local signer account that owns the site.
-2. Set `NSITE_NPUB` to that account's public npub. Never put a private key or bunker secret in this variable.
-3. Optionally set `NSITE_SITE_URL` to the public gateway URL for canonical tags and sitemap generation, then publish:
+2. Build and publish the site with the configured nsyte signer:
 
 ```bash
-NSITE_NPUB=npub1... NSITE_SITE_URL=https://your-nsite-gateway.example npm run deploy:nsite
+npm run deploy:nsite
 ```
 
-The project config in `.nsite/config.json` selects the named NIP-5A site `nostr-blog`, leaves account-wide profile and relay metadata untouched, and sets `/index.html` as the client-route fallback. Signer credentials stay in nsyte's secure credential store. Rebuild and redeploy after publishing new blog posts so the static pages and manifest include them.
-
-The build stops if it cannot fetch either the signer's profile or tagged posts, to avoid publishing an empty snapshot after a relay outage. Set `NSITE_ALLOW_EMPTY=true` only when an empty site is intentional.
+The project config in `.nsite/config.json` selects the named NIP-5A site `nostr-blog`, leaves account-wide profile and relay metadata untouched, and sets `/index.html` as the client-route fallback. Signer credentials stay in nsyte's secure credential store. Rebuild only when the app changes; posts and profile updates are loaded from relays at runtime.
 
 ## How It Works
 
-1. `NSITE_NPUB` is decoded to the public key that owns the nsite and authored blog.
-2. The build discovers that author's relay list and fetches profile metadata and `#nostrblog` posts.
-3. Astro generates static home, author, and post HTML into `dist-nsite/`.
-4. `nsyte deploy` uploads the files to Blossom servers and publishes a named NIP-5A manifest.
+1. `npm run build` generates the static app shell in `dist-nsite/` without a configured npub.
+2. At runtime, the app decodes the author's public key from the published NIP-5A hostname, then fetches profile metadata and `#nostrblog` posts.
+3. `nsyte deploy` uploads the files to Blossom servers and publishes a named NIP-5A manifest using the local nsyte signer.
 
 For the optional Node SSR mode, use `npm run dev:server` or `npm run build:server`; that mode continues using the runtime setup form and server cache.
 
